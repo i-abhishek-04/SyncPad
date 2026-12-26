@@ -100,9 +100,32 @@ def test_out_of_order_delivery_buffers_correctly():
     print(f"OK  out-of-order-delivery -> {b.get_text()!r}")
 
 
+def test_insert_lands_where_the_user_typed():
+    """A user who joins later must be able to type in the middle of existing
+    text. Without a Lamport clock their counter starts too low and the
+    character gets pushed to the right of text they had already seen."""
+    a = RGADocument()
+    b = RGADocument()
+    ids = []
+    origin = None
+    for ch in "hello":
+        node = a.local_insert("siteA", after_id=origin, value=ch)
+        b.apply_remote_insert(node.id, node.origin, node.value)
+        origin = node.id
+        ids.append(node.id)
+
+    x = b.local_insert("siteB", after_id=ids[0], value="X")
+    a.apply_remote_insert(x.id, x.origin, x.value)
+
+    assert b.get_text() == "hXello", f"wrong position: {b.get_text()!r}"
+    assert a.get_text() == b.get_text()
+    print(f"OK  insert-lands-where-typed -> {b.get_text()!r}")
+
+
 if __name__ == "__main__":
     test_concurrent_insert_same_position_converges()
     test_concurrent_typing_mid_document()
     test_delete_then_insert_referencing_deleted_origin()
     test_out_of_order_delivery_buffers_correctly()
+    test_insert_lands_where_the_user_typed()
     print("\nAll convergence tests passed.")
