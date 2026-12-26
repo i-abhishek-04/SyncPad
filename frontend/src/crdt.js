@@ -21,13 +21,12 @@ export class RGADocument {
     this.nodes = []; // {id, origin, value, deleted}
     this.indexOf = new Map(); // idKey -> index
     this.pending = [];
-    this.counters = {};
+    this.clock = 0; // Lamport clock: highest counter seen from anyone
   }
 
   nextId(siteId) {
-    const c = (this.counters[siteId] || 0) + 1;
-    this.counters[siteId] = c;
-    return [siteId, c];
+    this.clock += 1;
+    return [siteId, this.clock];
   }
 
   originIndex(origin) {
@@ -37,6 +36,7 @@ export class RGADocument {
   }
 
   place(node) {
+    this.clock = Math.max(this.clock, node.id[1]);
     if (node.origin !== null && node.origin !== undefined) {
       if (!this.indexOf.has(idKey(node.origin))) {
         this.pending.push(node);

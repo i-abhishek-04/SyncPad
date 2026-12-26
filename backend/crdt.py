@@ -53,17 +53,16 @@ class RGADocument:
         self.index_of: Dict[NodeId, int] = {}
         # Ops whose origin hasn't arrived yet get buffered here.
         self.pending: List[Node] = []
-        # Per-site counters, used when *this* replica (the server acting
-        # as a relay/authority for local ops isn't needed since clients
-        # generate their own ids) — kept for completeness/testing.
-        self._counters: Dict[str, int] = {}
+        # Lamport clock: the highest counter seen from any site. Local ids use
+        # clock + 1, so a new character always outranks everything this
+        # replica has already seen and lands right after its origin.
+        self.clock = 0
 
     # ---------- id helpers ----------
 
     def next_id(self, site_id: str) -> NodeId:
-        c = self._counters.get(site_id, 0) + 1
-        self._counters[site_id] = c
-        return (site_id, c)
+        self.clock += 1
+        return (site_id, self.clock)
 
     @staticmethod
     def _id_gt(a: NodeId, b: NodeId) -> bool:
@@ -89,6 +88,7 @@ class RGADocument:
     def _place(self, node: Node) -> bool:
         """Place a single node with no side effects on `pending`. Does not
         recurse and does not drain -- callers handle draining."""
+        self.clock = max(self.clock, node.id[1])
         if node.origin is not None and node.origin not in self.index_of:
             self.pending.append(node)
             return False

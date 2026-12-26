@@ -107,6 +107,7 @@ class _Buffer(io.StringIO):
         self.buf = []
     def write(self, s):
         self.buf.append(s)
+        return super().write(s)
 
 _stdout_buf = _Buffer()
 _stderr_buf = _Buffer()
