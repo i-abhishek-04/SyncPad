@@ -63,23 +63,23 @@ cd backend
 python test_crdt.py
 ```
 
-| Test Case | Scenario Tested | Outcome |
+| Test Case | Scenario Tested | Checked Result |
 | :--- | :--- | :--- |
-| **1. Same-Position Insert** | Tab A ("AAAA") & Tab B ("BBBB") insert at same spot simultaneously | **PASSED** (Converged 100% to `'BBBBAAAA'`) |
-| **2. Different-Position Insert** | Simultaneous edits at start (`[PREFIX]`) and end (`[SUFFIX]`) | **PASSED** (Landed cleanly without interference) |
-| **3. Concurrent Delete + Insert** | Tab A deletes 'R' while Tab B inserts 'X' after 'R' | **PASSED** (Tombstone handled insert after deleted node) |
-| **4. 4-Client Convergence** | 4 clients typing distinct phrases concurrently for 30s | **PASSED** (100% byte-for-byte replica identity) |
-| **5. Disconnect & Reconnect** | Tab B goes offline mid-session and rejoins later | **PASSED** (Full snapshot resync upon reconnect) |
-| **6. Rapid-Fire Stress Test** | 100-op burst paste while another client types normally | **PASSED** (111 rapid ops merged in 0.002s with 0 drops) |
-| **7. Late-Join Mid-Session** | New client joins room with active document history | **PASSED** (Instant snapshot payload initialization) |
-| **8. Live Cursor Accuracy** | User 2 updates cursor to index 42 | **PASSED** (User 1 receives exact position 42) |
+| **1. Same-Position Insert** | Two clients type at the same spot simultaneously | Converge to `'BBBBAAAA'`; words stay in one piece |
+| **2. Different-Position Insert** | Simultaneous edits at the start and end, and typing in the middle of existing text | Every edit lands where it was typed (includes the Lamport clock regression check) |
+| **3. Concurrent Delete + Insert** | One client deletes a character while another inserts right after it | Tombstone keeps the insert in the correct place |
+| **4. 4-Client Convergence** | 4 clients type at once, with edits delivered in 50 random orders | All 4 replicas are identical |
+| **5. Disconnect & Reconnect** | A client drops mid-session and rejoins later (real server) | Missed edits restored from the snapshot |
+| **6. Rapid-Fire Paste** | 100-character paste while another client types 11 characters | All 111 edits merged, none lost |
+| **7. Late Join** | New client joins a room with existing history (real server) | Receives the text, including tombstones |
+| **8. Live Cursor** | One client moves its cursor to index 42 (real server) | Other client receives exactly 42 |
 
 ---
 
 ## 🛠️ Stack & Architecture
 
 - **Backend**: Python 3.11, FastAPI, native WebSockets (no Socket.IO overhead).
-- **Frontend**: React 18, Vite, `react-simple-code-editor`, PrismJS, Vanilla CSS (Glassmorphism design system).
+- **Frontend**: React 19, Vite, `react-simple-code-editor`, PrismJS, Vanilla CSS (Glassmorphism design system).
 - **State**: In-memory RGA CRDT array per room.
 
 ```
@@ -88,7 +88,7 @@ syncpad/
 │   ├── crdt.py           # Core Roh et al. 2011 RGA CRDT engine
 │   ├── main.py           # FastAPI WebSocket gateway & room routes
 │   ├── rooms.py          # In-memory room & client state manager
-│   └── test_crdt.py      # Engine convergence tests
+│   └── test_crdt.py      # 8-test convergence suite
 └── frontend/
     └── src/
         ├── crdt.js            # Client-side JS mirror of RGA CRDT
@@ -117,7 +117,7 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:5174` in two separate browser tabs to test real-time multi-client collaboration!
+Open `http://localhost:5173` in two separate browser tabs to test real-time multi-client collaboration!
 
 ---
 
